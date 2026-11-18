@@ -37,6 +37,11 @@ export interface Host {
   /** Highlights [start, end) for visual mode, or clears the highlight. */
   select(range: Range | undefined): void
   modeChanged(mode: Mode): void
+  /**
+   * Scrolls the view around the editor (not the text) `count` times. Returns false when nothing can scroll,
+   * so the key goes to the host app instead.
+   */
+  scroll?(direction: Scroll, count: number): boolean
   clipboardWrite?(text: string): void
   clipboardRead?(): string | undefined
 }
@@ -48,9 +53,22 @@ export interface EngineOptions {
 
 /**
  * Keys are tokens: a single printable character, or one of
- * <esc> <CR> <bs> <del> <left> <right> <up> <down> <home> <end> <C-r>.
+ * <esc> <CR> <bs> <del> <left> <right> <up> <down> <home> <end> <C-r>,
+ * or a scroll key: <C-e> <C-y> <C-d> <C-u> <C-f> <C-b>.
  */
 export type Token = string
+
+/** Vim's viewport scrolls: `ctrl+e`/`ctrl+y` by line, `ctrl+d`/`ctrl+u` by half page, `ctrl+f`/`ctrl+b` by page. */
+export type Scroll = "line-down" | "line-up" | "half-page-down" | "half-page-up" | "page-down" | "page-up"
+
+export const SCROLL_KEYS: Readonly<Record<string, Scroll>> = {
+  "<C-e>": "line-down",
+  "<C-y>": "line-up",
+  "<C-d>": "half-page-down",
+  "<C-u>": "half-page-up",
+  "<C-f>": "page-down",
+  "<C-b>": "page-up",
+}
 
 type Motion = { readonly key: string; readonly arg?: string }
 type TextObject = { readonly around: boolean; readonly obj: string }
@@ -67,6 +85,10 @@ type Command =
     }
   | { readonly type: "action"; readonly count?: number; readonly register?: string; readonly key: string; readonly arg?: string }
   | { readonly type: "object"; readonly count?: number; readonly object: TextObject }
+  | { readonly type: "scroll"; readonly count?: number; readonly direction: Scroll }
+
+/** Commands that act on the text; scrolls are handled before these run. */
+type EditCommand = Exclude<Command, { type: "scroll" }>
 
 type Register = { readonly text: string; readonly linewise: boolean }
 type MotionResult = { readonly to: number; readonly kind: "exclusive" | "inclusive" | "linewise"; readonly vertical?: boolean }
@@ -147,11 +169,20 @@ function multiply(a: number | undefined, b: number | undefined) {
   return a === undefined && b === undefined ? undefined : (a ?? 1) * (b ?? 1)
 }
 
+function parseScroll(key: Token, count: number | undefined, register: string | undefined): Command | undefined {
+  const direction = SCROLL_KEYS[key]
+  if (!direction) return undefined
+  if (register !== undefined) throw BAD
+  return { type: "scroll", count, direction }
+}
+
 function parseNormal(tokens: readonly Token[]): Command {
   const reader = new Reader(tokens)
   const register = readRegister(reader)
   const count = readCount(reader)
   const key = reader.next()
+  const scroll = parseScroll(key, count, register)
+  if (scroll) return scroll
 
   let op: Operator | undefined
   if (key === "d" || key === "c" || key === "y") op = key
@@ -191,6 +222,8 @@ function parseVisual(tokens: readonly Token[]): Command {
   const register = readRegister(reader)
   const count = readCount(reader)
   const key = reader.next()
+  const scroll = parseScroll(key, count, register)
+  if (scroll) return scroll
   if (key === "i" || key === "a") return { type: "object", count, object: readObject(reader, key) }
   if (key === "g") {
     const next = reader.peek()
@@ -234,7 +267,7 @@ export class VimEngine {
   /** Desired column for vertical motions; Infinity sticks to the end of line. */
   private wantColumn = 0
   private lastFind: { kind: "f" | "F" | "t" | "T"; char: string } | undefined
-  private lastChange: { command: Command; inserted?: string } | undefined
+  private lastChange: { command: EditCommand; inserted?: string } | undefined
   private insertSession: { before: Snapshot; record: boolean } | undefined
   private anchor = 0
   private replaying = false
@@ -310,6 +343,8 @@ export class VimEngine {
     if (command === NEED) return true
     this.pending = []
     if (command === BAD) return true
+    // Scrolling moves the view, not the cursor, so the mode and any visual selection stay as they are.
+    if (command.type === "scroll") return this.host.scroll?.(command.direction, command.count ?? 1) ?? false
     if (visual) this.executeVisual(command)
     else this.executeNormal(command)
     return true
@@ -562,7 +597,7 @@ export class VimEngine {
   // ---------------------------------------------------------------------------
   // Normal mode
 
-  private executeNormal(command: Command) {
+  private executeNormal(command: EditCommand) {
     if (command.type === "motion") {
       const result = this.motion(this.host.read(), command.motion, command.count, false)
       if (!result) return
@@ -867,7 +902,7 @@ export class VimEngine {
     this.setMode(mode)
   }
 
-  private executeVisual(command: Command) {
+  private executeVisual(command: EditCommand) {
     const snapshot = this.host.read()
     const { text } = snapshot
     if (command.type === "motion") {

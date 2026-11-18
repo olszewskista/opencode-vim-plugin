@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import type { CliRenderer, CursorStyleOptions, EditBufferRenderable, KeyEvent, RGBA } from "@opentui/core"
-import type { Host, Mode, Snapshot, Token } from "./vim/engine"
+import type { Host, Mode, Scroll, Snapshot, Token } from "./vim/engine"
 import type { Range } from "./vim/text"
 
 /**
@@ -38,6 +38,8 @@ export interface EditorHostOptions {
   readonly cursor: CursorShapes
   readonly selection: () => { bg?: RGBA; fg?: RGBA }
   readonly onMode: (mode: Mode) => void
+  /** Scrolls the chat around the prompt. Returns false when there is nothing to scroll. */
+  readonly onScroll: (direction: Scroll, count: number) => boolean
 }
 
 /** Drives whichever prompt textarea is attached, so one engine (and its registers) serves every prompt. */
@@ -147,6 +149,10 @@ export class EditorHost implements Host {
     editor.requestRender()
   }
 
+  scroll(direction: Scroll, count: number): boolean {
+    return this.options.onScroll(direction, count)
+  }
+
   clipboardWrite(text: string) {
     if (!writeSystemClipboard(text)) this.options.renderer.copyToClipboardOSC52?.(text)
   }
@@ -203,11 +209,17 @@ const NAMED: Record<string, Token> = {
   space: " ",
 }
 
+/**
+ * Ctrl chords the engine understands: redo, plus the scroll keys. The engine passes them through in Insert mode,
+ * so OpenCode's own bindings (such as `ctrl+e` for end of line) still work there.
+ */
+const CTRL_KEYS = new Set(["r", "e", "y", "d", "u", "f", "b"])
+
 /** Converts an OpenTUI key event into an engine token, or undefined for keys OpenCode should handle. */
 export function toToken(event: KeyEvent): Token | undefined {
   const { name } = event
   if (event.ctrl && !event.meta && name === "[") return "<esc>"
-  if (event.ctrl && !event.meta && !event.shift && name === "r") return "<C-r>"
+  if (event.ctrl && !event.meta && !event.option && !event.shift && CTRL_KEYS.has(name)) return `<C-${name}>`
   if (event.ctrl || event.meta || event.option || event.super || event.hyper) return undefined
   const named = NAMED[name]
   if (named) return named

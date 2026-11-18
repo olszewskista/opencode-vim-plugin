@@ -2,7 +2,7 @@
 import type { CursorStyleOptions, EditBufferRenderable, KeyEvent } from "@opentui/core"
 import { Plugin } from "@opencode/plugin/tui"
 import { EditorHost, toToken } from "./editor"
-import { type Mode, VimEngine } from "./vim/engine"
+import { type Mode, type Scroll, VimEngine } from "./vim/engine"
 
 type CursorStyle = NonNullable<CursorStyleOptions["style"]>
 
@@ -34,6 +34,16 @@ const LABELS: Record<Mode, string> = {
   "visual-line": "V-LINE",
 }
 
+/** OpenCode's own message-scroll commands, so Vim keys scroll exactly like its PageUp/PageDown bindings. */
+const SCROLL_COMMANDS: Record<Scroll, string> = {
+  "line-down": "session.line.down",
+  "line-up": "session.line.up",
+  "half-page-down": "session.half.page.down",
+  "half-page-up": "session.half.page.up",
+  "page-down": "session.page.down",
+  "page-up": "session.page.up",
+}
+
 export default Plugin.define({
   id: "vim",
   setup(context) {
@@ -49,6 +59,14 @@ export default Plugin.define({
       cursor: options.cursor,
       selection: () => ({ bg: context.theme.background.raised.max, fg: context.theme.text.base }),
       onMode: (mode) => setView((draft) => void (draft.mode = mode)),
+      onScroll: (direction, count) => {
+        // Only a session has a chat to scroll; elsewhere the key keeps its OpenCode meaning.
+        if (context.ui.router.current().type !== "session") return false
+        const id = SCROLL_COMMANDS[direction]
+        if (!context.keymap.commands().some((command) => command.id === id)) return false
+        for (let k = 0; k < count; k++) context.keymap.dispatch(id)
+        return true
+      },
     })
     const engine = new VimEngine(host, { systemClipboard: options.systemClipboard })
 

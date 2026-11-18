@@ -60,12 +60,20 @@ Don't enable it alongside another Vim plugin for the prompt, such as `vimcode`. 
 **Visual mode:** motions and text objects extend the selection. `o` swaps its ends. `d` `x` `c` `s` `y` `p` `J` `r`
 `~` `u` `U` act on it. `D` `X` `C` `S` `Y` act on whole lines. `I` and `A` insert at its start or end.
 
+**Scrolling the chat** (Normal and Visual mode, in a session; all take a count): `ctrl+e` / `ctrl+y` scroll one line
+down / up, `ctrl+d` / `ctrl+u` half a page, `ctrl+f` / `ctrl+b` a page. They run OpenCode's own message-scroll commands,
+and the prompt cursor, mode and selection don't change. Jump to the first or last message with OpenCode's `ctrl+g` /
+`ctrl+alt+g`.
+
 **Registers:** `"a`–`"z` (uppercase appends), `"0` (last yank), `"_` (black hole), and `"+` / `"*` (system clipboard
 via `pbcopy`/`pbpaste`, `wl-copy`, `xclip`, `xsel` or `clip`, with an OSC 52 fallback for copying).
 
 ## Interaction with OpenCode
 
 - `Enter` still submits from every mode, and `Tab`, `ctrl`/`alt` chords and the leader key go to OpenCode unchanged.
+  The exceptions are `ctrl+r` and the scroll keys (`ctrl+e/y/d/u/f/b`) in Normal and Visual mode, which override
+  OpenCode's bindings there (for example `ctrl+d` no longer exits). In Insert mode, and outside a session, those keys
+  keep their OpenCode meaning.
 - In Normal mode, `Esc` with no pending keys passes through, so OpenCode's interrupt still works.
 - `↑` on the first line and `↓` on the last line pass through to OpenCode's prompt history.
 - With the autocomplete popup open, `Esc` closes it and switches to Normal mode.
