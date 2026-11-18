@@ -1,0 +1,31 @@
+{
+  "name": "opencode-vim-plugin",
+  "version": "0.1.0",
+  "description": "Vim modes and motions for the OpenCode V2 prompt input",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["opencode", "opencode-plugin", "vim", "tui"],
+  "exports": {
+    "./tui": "./src/tui.tsx"
+  },
+  "files": ["src"],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@opencode/plugin": "^2.3.2"
+  },
+  "peerDependencies": {
+    "@opentui/core": ">=0.8.4",
+    "@opentui/solid": ">=0.8.4",
+    "solid-js": ">=1.9.0"
+  },
+  "devDependencies": {
+    "@opencode/theme": "2.3.2",
+    "@opentui/core": "0.8.4",
+    "@opentui/solid": "0.8.4",
+    "@types/node": "^24.0.0",
+    "solid-js": "1.9.17",
+    "typescript": "^5.9.0"
+  }
+}

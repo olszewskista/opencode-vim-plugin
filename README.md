@@ -1,0 +1,83 @@
+# opencode-vim-plugin
+
+Vim modes and motions for the OpenCode V2 prompt input. This is a TUI-only plugin (it exports `./tui`).
+
+## Install
+
+Add the plugin to `~/.config/opencode/cli.json`. A local checkout works as a path:
+
+```json
+{
+  "plugins": ["/path/to/opencode-vim-plugin"]
+}
+```
+
+Pass options with the object form:
+
+```json
+{
+  "plugins": [
+    {
+      "package": "/path/to/opencode-vim-plugin",
+      "options": {
+        "initialMode": "insert",
+        "systemClipboard": false,
+        "indicator": true,
+        "cursor": { "normal": "block", "insert": "line" }
+      }
+    }
+  ]
+}
+```
+
+| Option            | Default                                 | Description                                                              |
+| ----------------- | --------------------------------------- | ------------------------------------------------------------------------ |
+| `initialMode`     | `"insert"`                              | Mode for a fresh prompt and after each submitted message.                |
+| `systemClipboard` | `false`                                 | Mirror the unnamed register to the system clipboard (`unnamedplus`).     |
+| `indicator`       | `true`                                  | Show the mode and pending keys in the prompt footer.                     |
+| `cursor`          | `{ "normal": "block", "insert": "line" }` | Cursor shape per mode: `block`, `line` or `underline`.                 |
+
+Turn the plugin on or off with `/vim` or **Toggle Vim mode** in the command palette (`ctrl+p`). The setting is kept
+across restarts.
+
+Don't enable it alongside another Vim plugin for the prompt, such as `vimcode`. Both would intercept the same keys.
+
+## Supported keys
+
+**Modes:** Insert, Normal, Visual (`v`), Visual Line (`V`). Press `Esc` (or `ctrl+[`) to leave Insert or Visual mode.
+
+**Motions** (all take a count): `h` `j` `k` `l`, arrow keys, `w` `W` `b` `B` `e` `E` `ge` `gE`, `0` `^` `$` `g_` `|`,
+`gg` `G`, `{` `}`, `%`, `f` `F` `t` `T` with `;` and `,`.
+
+**Operators:** `d`, `c`, `y`, `g~`, `gu`, `gU`. Each combines with a motion or text object, or doubles for whole lines
+(`dd`, `cc`, `yy`, `g~~`, `guu`, `gUU`).
+
+**Text objects:** `iw` `aw` `iW` `aW`, `i"` `a"` `i'` `a'` ``i` `` ``a` ``, `i(` `a(` `ib` `ab`, `i[` `a[`, `i{` `a{`
+`iB` `aB`, `i<` `a<`.
+
+**Commands:** `i` `a` `I` `A` `o` `O`, `x` `X`, `s` `S`, `D` `C` `Y`, `p` `P`, `r{char}`, `J`, `~`, `u`, `ctrl+r`, `.`.
+
+**Visual mode:** motions and text objects extend the selection. `o` swaps its ends. `d` `x` `c` `s` `y` `p` `J` `r`
+`~` `u` `U` act on it. `D` `X` `C` `S` `Y` act on whole lines. `I` and `A` insert at its start or end.
+
+**Registers:** `"a`–`"z` (uppercase appends), `"0` (last yank), `"_` (black hole), and `"+` / `"*` (system clipboard
+via `pbcopy`/`pbpaste`, `wl-copy`, `xclip`, `xsel` or `clip`, with an OSC 52 fallback for copying).
+
+## Interaction with OpenCode
+
+- `Enter` still submits from every mode, and `Tab`, `ctrl`/`alt` chords and the leader key go to OpenCode unchanged.
+- In Normal mode, `Esc` with no pending keys passes through, so OpenCode's interrupt still works.
+- `↑` on the first line and `↓` on the last line pass through to OpenCode's prompt history.
+- With the autocomplete popup open, `Esc` closes it and switches to Normal mode.
+- Dialogs, the command palette and question forms aren't affected. Vim keys apply only to the main prompt.
+- Edits change only the affected span of text, so file and paste chips elsewhere in the prompt are kept.
+
+## Development
+
+```sh
+bun install
+bun run typecheck
+```
+
+`src/vim/` holds the engine. It has no OpenTUI dependency and works on plain strings. `src/editor.ts` adapts it to the
+prompt textarea, and `src/tui.tsx` is the plugin entry.
