@@ -210,8 +210,8 @@ const NAMED: Record<string, Token> = {
 }
 
 /**
- * Ctrl chords the engine understands: redo, plus the scroll keys. The engine passes them through in Insert mode,
- * so OpenCode's own bindings (such as `ctrl+e` for end of line) still work there.
+ * Ctrl chords the engine understands: redo, plus the scroll keys. Apart from `ctrl+d`/`ctrl+u`, the engine passes
+ * them through in Insert mode, so OpenCode's own bindings (such as `ctrl+e` for end of line) still work there.
  */
 const CTRL_KEYS = new Set(["r", "e", "y", "d", "u", "f", "b"])
 

@@ -70,6 +70,9 @@ export const SCROLL_KEYS: Readonly<Record<string, Scroll>> = {
   "<C-b>": "page-up",
 }
 
+/** Scroll keys that also work in Insert mode; the rest keep their OpenCode meaning there. */
+const INSERT_SCROLL_KEYS = new Set(["<C-d>", "<C-u>"])
+
 type Motion = { readonly key: string; readonly arg?: string }
 type TextObject = { readonly around: boolean; readonly obj: string }
 type Operator = "d" | "c" | "y" | "g~" | "gu" | "gU"
@@ -313,6 +316,7 @@ export class VimEngine {
   /** Feeds one key. Returns true when the key was consumed and must not reach the host. */
   feed(token: Token): boolean {
     if (this.currentMode === "insert") {
+      if (INSERT_SCROLL_KEYS.has(token)) return this.host.scroll?.(SCROLL_KEYS[token]!, 1) ?? false
       if (token !== "<esc>") return false
       this.leaveInsert()
       return true
