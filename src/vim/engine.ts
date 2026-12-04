@@ -42,6 +42,8 @@ export interface Host {
    * so the key goes to the host app instead.
    */
   scroll?(direction: Scroll, count: number): boolean
+  /** Starts a search of the view around the editor (`/`). Returns false when there is nothing to search; the key is swallowed either way. */
+  search?(): boolean
   clipboardWrite?(text: string): void
   clipboardRead?(): string | undefined
 }
@@ -325,6 +327,11 @@ export class VimEngine {
     if (this.pending.length === 0) {
       if (token === "<esc>" && this.currentMode === "normal") return false
       if (token === "<CR>") return false
+      if (token === "/" && this.currentMode === "normal") {
+        // Swallowed even when nothing can be searched, so Normal mode never types a `/`.
+        this.host.search?.()
+        return true
+      }
       if ((token === "<up>" || token === "<down>") && this.currentMode === "normal") {
         // At the first/last line, let OpenCode browse prompt history.
         const { text, cursor } = this.host.read()

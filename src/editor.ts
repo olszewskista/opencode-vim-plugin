@@ -40,6 +40,8 @@ export interface EditorHostOptions {
   readonly onMode: (mode: Mode) => void
   /** Scrolls the chat around the prompt. Returns false when there is nothing to scroll. */
   readonly onScroll: (direction: Scroll, count: number) => boolean
+  /** Opens a search of the chat. Returns false when there is no chat to search. */
+  readonly onSearch: () => boolean
 }
 
 /** Drives whichever prompt textarea is attached, so one engine (and its registers) serves every prompt. */
@@ -151,6 +153,10 @@ export class EditorHost implements Host {
 
   scroll(direction: Scroll, count: number): boolean {
     return this.options.onScroll(direction, count)
+  }
+
+  search(): boolean {
+    return this.options.onSearch()
   }
 
   clipboardWrite(text: string) {

@@ -2,6 +2,7 @@
 import type { CursorStyleOptions, EditBufferRenderable, KeyEvent } from "@opentui/core"
 import { Plugin } from "@opencode/plugin/tui"
 import { EditorHost, toToken } from "./editor"
+import { SessionSearch } from "./search"
 import { type Mode, type Scroll, VimEngine } from "./vim/engine"
 
 type CursorStyle = NonNullable<CursorStyleOptions["style"]>
@@ -44,6 +45,9 @@ const SCROLL_COMMANDS: Record<Scroll, string> = {
   "page-up": "session.page.up",
 }
 
+/** OpenCode's "Find in session" bar. It sits behind the experimental `session-find` flag. */
+const FIND_COMMAND = "session.find"
+
 export default Plugin.define({
   id: "vim",
   setup(context) {
@@ -52,6 +56,32 @@ export default Plugin.define({
     const [settings, updateSettings] = context.storage.store("settings", { initial: { enabled: true } })
     const [view, setView] = context.storage.memory("view", {
       initial: { mode: options.initialMode as Mode, pending: "" },
+    })
+
+    /** Whether a command is reachable and enabled right now. */
+    const commandAvailable = (id: string) =>
+      context.keymap.commands().some((command) => {
+        if (command.id !== id) return false
+        return typeof command.enabled === "function" ? command.enabled() : command.enabled !== false
+      })
+
+    const search = new SessionSearch({
+      renderer,
+      keymapMode: () => context.keymap.mode.current(),
+      open: () => {
+        // Only a session has a chat to search; elsewhere `/` does nothing, as before.
+        if (context.ui.router.current().type !== "session") return false
+        if (!commandAvailable(FIND_COMMAND)) {
+          context.ui.toast.show({
+            message: 'Searching the chat needs OpenCode\'s experimental "Find in session" feature. Turn it on under Experiments in the settings.',
+            variant: "warning",
+            duration: 5000,
+          })
+          return false
+        }
+        context.keymap.dispatch(FIND_COMMAND)
+        return true
+      },
     })
 
     const host = new EditorHost({
@@ -67,6 +97,7 @@ export default Plugin.define({
         for (let k = 0; k < count; k++) context.keymap.dispatch(id)
         return true
       },
+      onSearch: () => search.start(),
     })
     const engine = new VimEngine(host, { systemClipboard: options.systemClipboard })
 
@@ -106,7 +137,9 @@ export default Plugin.define({
     }
 
     const onKey = (event: KeyEvent) => {
-      if (event.eventType === "release" || event.defaultPrevented || !settings.enabled) return
+      if (event.eventType === "release" || event.defaultPrevented || !settings.enabled || search.busy) return
+      // While OpenCode's find bar is open, `n`/`N` browse its matches.
+      if (search.handle(event)) return
       const editor = promptEditor()
       if (!editor) return
       attach(editor)
